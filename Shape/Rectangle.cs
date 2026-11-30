@@ -22,5 +22,14 @@ namespace ShapeApp
             g.FillRectangle(brush, x, y, (int)Width, (int)Height);
             g.DrawRectangle(Pens.Black, x, y, (int)Width, (int)Height);
         }
+
+        public override bool HitTest(Point p, Point location)
+        {
+            return p.X >= location.X && p.X <= location.X + Width
+                && p.Y >= location.Y && p.Y <= location.Y + Height;
+        }
+
+        public override System.Drawing.Rectangle GetBounds(Point location)
+            => new System.Drawing.Rectangle(location.X, location.Y, (int)Width, (int)Height);
     }
 }

@@ -23,5 +23,11 @@ namespace ShapeApp
         {
             return $"{Name}: талбай = {Area():F2}, периметр = {Perimeter():F2}";
         }
+
+        // Цэг (p) энэ дүрс дотор байгаа эсэх. location = дүрсийг зурсан зүүн дээд булан
+        public virtual bool HitTest(Point p, Point location) => false;
+
+        // Дүрсийг тойрсон дөрвөлжин (сонгосон дүрсийг тодруулахад хэрэглэнэ)
+        public virtual System.Drawing.Rectangle GetBounds(Point location) => System.Drawing.Rectangle.Empty;
     }
 }

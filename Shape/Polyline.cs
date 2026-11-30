@@ -64,5 +64,39 @@ namespace ShapeApp
                 g.DrawLines(pen, pts);
             }
         }
+
+        public override bool HitTest(Point p, Point location)
+        {
+            // Ирмэг дээр дарсан эсэх
+            int segments = Closed ? Points.Count : Points.Count - 1;
+            for (int i = 0; i < segments; i++)
+            {
+                if (Line.DistanceToSegment(p, Points[i], Points[(i + 1) % Points.Count]) <= 6)
+                    return true;
+            }
+            if (!Closed) return false;
+
+            // Дотор нь дарсан эсэх (цацраг огтлолцуулах арга)
+            bool inside = false;
+            for (int i = 0, j = Points.Count - 1; i < Points.Count; j = i++)
+            {
+                if ((Points[i].Y > p.Y) != (Points[j].Y > p.Y) &&
+                    p.X < (Points[j].X - Points[i].X) * (double)(p.Y - Points[i].Y)
+                          / (Points[j].Y - Points[i].Y) + Points[i].X)
+                {
+                    inside = !inside;
+                }
+            }
+            return inside;
+        }
+
+        public override System.Drawing.Rectangle GetBounds(Point location)
+        {
+            int minX = Points.Min(pt => pt.X);
+            int minY = Points.Min(pt => pt.Y);
+            int maxX = Points.Max(pt => pt.X);
+            int maxY = Points.Max(pt => pt.Y);
+            return new System.Drawing.Rectangle(minX, minY, maxX - minX, maxY - minY);
+        }                                       
     }
 }

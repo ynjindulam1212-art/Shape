@@ -22,6 +22,11 @@ namespace ShapeApp
         // Шулуун (цэг холбох) горим
         private bool isPolylineMode;
         private bool isLineMode;
+
+        // Сонгох горим
+        private bool isSelectMode;
+        private int selectedIndex = -1; // сонгосон дүрсийн индекс (-1 = сонгоогүй)
+
         private Point? lineStart; 
         private readonly List<Point> pendingPoints = new();
 
@@ -49,10 +54,14 @@ namespace ShapeApp
                 SetTool("Гурвалжин", (w, h) => new Triangle(w, h)));
             shapeMenu.DropDownItems.Add("Шулуун (2 цэг)", null, (s, e) => SetLineTool());
             shapeMenu.DropDownItems.Add("Олон цэг холбох", null, (s, e) => SetPolylineTool()); shapeMenu.DropDownItems.Add(new ToolStripSeparator());
+            shapeMenu.DropDownItems.Add(new ToolStripSeparator());
+            shapeMenu.DropDownItems.Add("Сонгох", null, (s, e) => SetSelectTool());
             shapeMenu.DropDownItems.Add("Цэвэрлэх", null, (s, e) =>
             {
                 drawnShapes.Clear();
                 pendingPoints.Clear();
+                lineStart = null;
+                selectedIndex = -1;
                 Invalidate();
             });
 
@@ -69,7 +78,7 @@ namespace ShapeApp
             };
             foreach (var c in colors)
             {
-                colorMenu.DropDownItems.Add(c.Name, null, (s, e) => currentColor = c.Value);
+                colorMenu.DropDownItems.Add(c.Name, null, (s, e) => SetColor(c.Value));
             }
             colorMenu.DropDownItems.Add(new ToolStripSeparator());
             colorMenu.DropDownItems.Add("Өөр өнгө...", null, (s, e) =>
@@ -77,7 +86,7 @@ namespace ShapeApp
                 using var dialog = new ColorDialog { Color = currentColor };
                 if (dialog.ShowDialog() == DialogResult.OK)
                 {
-                    currentColor = dialog.Color;
+                    SetColor(dialog.Color);
                 }
             });
 
@@ -92,10 +101,22 @@ namespace ShapeApp
         {
             FinishPolyline(); // хагас зурсан цэгүүд байвал дүрс болгож хадгална
             isLineMode = false;
-lineStart = null;
+            lineStart = null;
             shapeFactory = factory;
+            isSelectMode = false;
+            selectedIndex = -1;
             isPolylineMode = false;
             Text = $"Дүрсүүд - сонгосон: {name} (хулганаар чирж зурна)";
+            Invalidate();
+        }
+
+        private void SetColor(Color color)
+        {
+            currentColor = color;
+            if (selectedIndex >= 0 && selectedIndex < drawnShapes.Count)
+            {
+                drawnShapes[selectedIndex].Shape.FillColor = color;
+            }
             Invalidate();
         }
 
@@ -106,6 +127,8 @@ lineStart = null;
             isLineMode = false;
             lineStart = null;
             shapeFactory = null;
+            isSelectMode = false;
+            selectedIndex = -1;
             isPolylineMode = true;
             Text = "Шулуун - зүүн товчоор цэг тавина. Эхний цэг дээр дарвал дүрс хаагдана. Баруун товч = дуусгах, Esc = болиулах";
             Invalidate();
@@ -118,8 +141,24 @@ lineStart = null;
             shapeFactory = null;
             isPolylineMode = false;
             isLineMode = true;
+            isSelectMode = false;
+            selectedIndex = -1;
             lineStart = null;
             Text = "Шулуун - эхний цэг дээр дарж, дараа нь хоёр дахь цэг дээр дарна. Баруун товч/Esc = болиулах";
+            Invalidate();
+        }
+
+        // Сонгох горимыг асаах шинэ метод:
+        private void SetSelectTool()
+        {
+            FinishPolyline();
+            isLineMode = false;
+            lineStart = null;
+            shapeFactory = null;
+            isPolylineMode = false;
+            isSelectMode = true;
+            selectedIndex = -1;
+            Text = "Сонгох горим - дүрс дээр дарж сонгоно (Delete = устгах)";
             Invalidate();
         }
 
@@ -166,6 +205,13 @@ lineStart = null;
             {
                 lineStart = null;
                 pendingPoints.Clear();
+                selectedIndex = -1;
+                Invalidate();
+            }
+            else if (e.KeyCode == Keys.Delete && isSelectMode && selectedIndex >= 0 && selectedIndex < drawnShapes.Count)
+            {
+                drawnShapes.RemoveAt(selectedIndex);
+                selectedIndex = -1;
                 Invalidate();
             }
         }
@@ -174,6 +220,22 @@ lineStart = null;
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+
+            // Сонгох горим
+            if (isSelectMode && e.Button == MouseButtons.Left)
+            {
+                selectedIndex = -1;
+                for (int i = drawnShapes.Count - 1; i >= 0; i--)
+                {
+                    if (drawnShapes[i].Shape.HitTest(e.Location, drawnShapes[i].Location))
+                    {
+                        selectedIndex = i;
+                        break;
+                    }
+                }
+                Invalidate();
+                return;
+            }
 
             // Шулуун (2 цэг) горим
             if (isLineMode)
@@ -243,6 +305,17 @@ lineStart = null;
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+
+            // Шулуун (2 цэг): эхний цэгээс хулгана хүртэл шугам дагана
+            if (isLineMode)
+            {
+                if (lineStart != null)
+                {
+                    currentPoint = e.Location;
+                    Invalidate();
+                }
+                return;
+            }
 
             if (isPolylineMode)
             {
@@ -345,6 +418,16 @@ lineStart = null;
             {
                 string info = drawnShapes[^1].Shape.Info();
                 e.Graphics.DrawString(info, Font, Brushes.Black, 10, ClientSize.Height - 30);
+            }
+
+            // Сонгогдсон дүрсийн хүрээ
+            if (selectedIndex >= 0 && selectedIndex < drawnShapes.Count)
+            {
+                var sel = drawnShapes[selectedIndex];
+                var bounds = sel.Shape.GetBounds(sel.Location);
+                bounds.Inflate(4, 4);
+                using var selPen = new Pen(Color.Red, 2) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash };
+                e.Graphics.DrawRectangle(selPen, bounds);
             }
         }
     }

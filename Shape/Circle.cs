@@ -21,5 +21,15 @@ namespace ShapeApp
             g.FillEllipse(brush, x, y, d, d);
             g.DrawEllipse(Pens.Black, x, y, d, d);
         }
+        public override bool HitTest(Point p, Point location)
+        {
+            // Төвөөс p хүртэлх зай радиусаас бага эсэх
+            double dx = p.X - (location.X + Radius);
+            double dy = p.Y - (location.Y + Radius);
+            return dx * dx + dy * dy <= Radius * Radius;
+        }
+
+        public override System.Drawing.Rectangle GetBounds(Point location)
+            => new System.Drawing.Rectangle(location.X, location.Y, (int)(Radius * 2), (int)(Radius * 2));
     }
 }
