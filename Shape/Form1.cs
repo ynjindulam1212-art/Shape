@@ -32,6 +32,8 @@ namespace ShapeApp
 
         private readonly MenuStrip menu = new();
 
+        private Point lastDragPoint;
+
         public Form1()
         {
             InitializeComponent();
@@ -62,6 +64,7 @@ namespace ShapeApp
                 pendingPoints.Clear();
                 lineStart = null;
                 selectedIndex = -1;
+                isDragging = false;
                 Invalidate();
             });
 
@@ -148,6 +151,40 @@ namespace ShapeApp
             Invalidate();
         }
 
+        private void MoveShape(int index, int dx, int dy)
+        {
+            if (index < 0 || index >= drawnShapes.Count) return;
+
+            var (shape, loc) = drawnShapes[index];
+
+            if (shape is Line line)
+            {
+                var movedLine = new Line(
+                    new Point(line.Start.X + dx, line.Start.Y + dy),
+                    new Point(line.End.X + dx, line.End.Y + dy))
+                {
+                    FillColor = line.FillColor
+                };
+                drawnShapes[index] = (movedLine, Point.Empty);
+            }
+            else if (shape is Polyline poly)
+            {
+                var movedPoints = poly.Points.Select(pt => new Point(pt.X + dx, pt.Y + dy));
+                var movedPoly = new Polyline(movedPoints, poly.Closed)
+                {
+                    FillColor = poly.FillColor
+                };
+                drawnShapes[index] = (movedPoly, Point.Empty);
+            }
+            else
+            {
+                drawnShapes[index] = (shape, new Point(loc.X + dx, loc.Y + dy));
+            }
+        }
+
+
+
+
         // Сонгох горимыг асаах шинэ метод:
         private void SetSelectTool()
         {
@@ -206,12 +243,14 @@ namespace ShapeApp
                 lineStart = null;
                 pendingPoints.Clear();
                 selectedIndex = -1;
+                isDragging = false;
                 Invalidate();
             }
             else if (e.KeyCode == Keys.Delete && isSelectMode && selectedIndex >= 0 && selectedIndex < drawnShapes.Count)
             {
                 drawnShapes.RemoveAt(selectedIndex);
                 selectedIndex = -1;
+                isDragging = false;
                 Invalidate();
             }
         }
@@ -230,6 +269,8 @@ namespace ShapeApp
                     if (drawnShapes[i].Shape.HitTest(e.Location, drawnShapes[i].Location))
                     {
                         selectedIndex = i;
+                        isDragging = true;
+                        lastDragPoint = e.Location;
                         break;
                     }
                 }
@@ -306,6 +347,20 @@ namespace ShapeApp
         {
             base.OnMouseMove(e);
 
+            // Сонгосон дүрсийг чирж зөөх
+            if (isSelectMode)
+            {
+                if (isDragging && selectedIndex >= 0)
+                {
+                    int dx = e.X - lastDragPoint.X;
+                    int dy = e.Y - lastDragPoint.Y;
+                    lastDragPoint = e.Location;
+                    MoveShape(selectedIndex, dx, dy);
+                    Invalidate();
+                }
+                return;
+            }
+
             // Шулуун (2 цэг): эхний цэгээс хулгана хүртэл шугам дагана
             if (isLineMode)
             {
@@ -337,6 +392,13 @@ namespace ShapeApp
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+
+            if (isSelectMode)
+            {
+                isDragging = false;
+                return;
+            }
+
             if (isPolylineMode || !isDragging || shapeFactory == null) return;
 
             isDragging = false;
@@ -361,6 +423,10 @@ namespace ShapeApp
             {
                 item.Shape.Draw(e.Graphics, item.Location.X, item.Location.Y);
             }
+
+
+
+
             // Эхний цэг дээр дарвал дүрс хаагдана гэдгийг харуулах дугуй
             if (pendingPoints.Count >= 3)
             {
